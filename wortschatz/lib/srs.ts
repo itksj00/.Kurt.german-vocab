@@ -41,6 +41,25 @@ export function nextSchedule(
   };
 }
 
+// 퀴즈 결과 한 건을 일정에 반영할지 판단한다. null이면 일정을 바꾸지 않는다.
+// - 복습 시기가 된 단어: 틀림 → 처음(1일)으로 리셋, 맞힘 → 한 단계 상승
+// - 아직 복습 시기가 아닌 단어(연습으로 미리 푼 경우): 맞혀도 틀려도 일정 유지
+export function reviewUpdate(
+  word: { review_stage: number; next_review_at: string | null },
+  wrong: boolean,
+  now = Date.now()
+): SrsUpdate | null {
+  if (!isDue(word.next_review_at, now)) return null;
+  return wrong
+    ? nextSchedule(word.review_stage, false, now)
+    : nextSchedule(word.review_stage, true, now, word.next_review_at);
+}
+
+// 30일 단계(마지막 단계)까지 올라온 단어인지
+export function isMastered(stage: number): boolean {
+  return stage >= MAX_STAGE;
+}
+
 // 카드에 표시할 암기 주기 정보: 현재 단계(1부터)와 그 단계의 복습 간격(일)
 export function stageInfo(stage: number): { n: number; total: number; days: number } {
   const i = Math.max(0, Math.min(Math.trunc(stage) || 0, MAX_STAGE));

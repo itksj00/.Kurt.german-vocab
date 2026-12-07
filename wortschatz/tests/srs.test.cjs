@@ -1,7 +1,7 @@
 // 실행: npx tsc lib/srs.ts lib/sort.ts --outDir /tmp/x6 --module commonjs --target es2022 --skipLibCheck  후  TZ=Europe/Berlin node tests/srs.test.cjs
 /* eslint-disable @typescript-eslint/no-require-imports */
 const assert = require("assert");
-const { nextSchedule, startOfDayAfter, isDue } = require("/tmp/x6/srs.js");
+const { nextSchedule, startOfDayAfter, isDue, reviewUpdate, isMastered } = require("/tmp/x6/srs.js");
 const { undoPatch, sortPatch } = require("/tmp/x6/sort.js");
 
 const at = (y, m, d, h, mi = 0) => new Date(y, m - 1, d, h, mi).getTime(); // 현지 시각
@@ -27,4 +27,21 @@ assert.strictEqual(late.review_stage, 1);
 // 분류/되돌리기도 내일 0시
 assert.deepStrictEqual(day(undoPatch(at(2026, 11, 2, 22)).next_review_at), [2026, 11, 3, 0, 0]);
 assert.deepStrictEqual(day(sortPatch("known", at(2026, 11, 2, 22)).next_review_at), [2026, 11, 3, 0, 0]);
+
+// ── 복습 결과 반영 규칙 ──
+const iso = (t) => new Date(t).toISOString();
+const NOW = at(2026, 11, 20, 12);
+// 복습 시기가 된 단어: 맞히면 한 단계 상승, 틀리면 1일 단계로 리셋
+const dueWord = { review_stage: 4, next_review_at: iso(at(2026, 11, 20, 0)) };
+assert.strictEqual(reviewUpdate(dueWord, false, NOW).review_stage, 5);
+assert.strictEqual(reviewUpdate(dueWord, true, NOW).review_stage, 0);
+// 아직 복습 시기가 아닌 단어(연습): 맞혀도 틀려도 일정을 건드리지 않는다
+const futureWord = { review_stage: 4, next_review_at: iso(at(2026, 11, 29, 0)) };
+assert.strictEqual(reviewUpdate(futureWord, true, NOW), null);
+assert.strictEqual(reviewUpdate(futureWord, false, NOW), null);
+// 일정이 없는 단어는 복습 대상
+assert.strictEqual(reviewUpdate({ review_stage: 0, next_review_at: null }, false, NOW).review_stage, 1);
+// 30일 단계 판정
+assert.strictEqual(isMastered(4), false);
+assert.strictEqual(isMastered(5), true);
 console.log("srs: all tests passed");

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Pattern, Word } from "@/lib/types";
-import { posLabel, withArticle } from "@/lib/wordDisplay";
+import { posLabel, pronunciationLabel, withArticle } from "@/lib/wordDisplay";
 import { patternText } from "@/lib/patterns";
 import { SWIPE_THRESHOLD, swipeDecision, type SortResult } from "@/lib/sort";
 import { currentId, initSwipe, isFinished, swipeCard, type SwipeState } from "@/lib/reviewSwipe";
@@ -218,6 +218,11 @@ export default function ReviewSwipe({
           <div className="muted" style={{ fontSize: "0.8rem" }}>
             {isPattern ? "패턴 Muster" : pos ? posLabel(pos) : ""}
           </div>
+          {!isPattern && pronunciationLabel(w as Word) && (
+            <div data-testid="pronunciation" className="muted" style={{ fontSize: "0.9rem", marginTop: 2 }}>
+              {pronunciationLabel(w as Word)}
+            </div>
+          )}
           <div className="quiz-word" style={{ margin: "6px 0" }}>
             {isPattern ? patternText(w as Pattern) : withArticle(w as Word)}
           </div>

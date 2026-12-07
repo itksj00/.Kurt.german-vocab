@@ -5,8 +5,9 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchAllRows } from "@/lib/supabaseFetch";
 import type { Pattern, Word } from "@/lib/types";
-import { posLabel, withArticle } from "@/lib/wordDisplay";
+import { posLabel, pronunciationLabel, withArticle } from "@/lib/wordDisplay";
 import { PATTERN_SELECT, patternText } from "@/lib/patterns";
+import { reviewKeyAction } from "@/lib/reviewKey";
 import ModeTabs, { type Mode } from "../ModeTabs";
 import {
   SWIPE_THRESHOLD,
@@ -128,16 +129,27 @@ export default function SortPage() {
     }
   }
 
-  // 키보드: ← 몰라요, → 알아요, Z 되돌리기. 최신 핸들러를 ref로 참조한다.
-  const handlersRef = useRef({ commit, undo });
+  // 키보드: ← 몰라요, → 알아요, ↑/↓ 뒤집기, Z 되돌리기. 최신 핸들러를 ref로 참조한다.
+  const handlersRef = useRef({ commit, undo, flip: () => setFlipped((f) => !f) });
   useEffect(() => {
-    handlersRef.current = { commit, undo };
+    handlersRef.current = { commit, undo, flip: () => setFlipped((f) => !f) };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "ArrowRight") handlersRef.current.commit("known");
-      else if (e.key === "ArrowLeft") handlersRef.current.commit("unknown");
-      else if (e.key === "z" || e.key === "Z") handlersRef.current.undo();
+      const action = reviewKeyAction({
+        key: e.key,
+        repeat: e.repeat,
+        isComposing: e.isComposing,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        targetTag: (e.target as HTMLElement | null)?.tagName,
+      });
+      if (!action) return;
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault(); // 페이지 스크롤 방지
+      if (action === "known" || action === "unknown") handlersRef.current.commit(action);
+      else if (action === "undo") handlersRef.current.undo();
+      else handlersRef.current.flip();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -246,6 +258,11 @@ export default function SortPage() {
               <div className="muted" style={{ fontSize: "0.8rem" }}>
                 {"verb" in w ? "패턴 Muster" : w.part_of_speech ? posLabel(w.part_of_speech) : ""}
               </div>
+              {!("verb" in w) && pronunciationLabel(w) && (
+                <div className="muted" style={{ fontSize: "0.9rem", marginTop: 2 }}>
+                  {pronunciationLabel(w)}
+                </div>
+              )}
               <div className="quiz-word" style={{ margin: "6px 0" }}>
                 {"verb" in w ? patternText(w) : withArticle(w)}
               </div>

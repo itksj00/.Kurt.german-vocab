@@ -28,3 +28,8 @@ export function perfektText(
   if (!w.perfekt_aux || !w.partizip2) return null;
   return `${w.perfekt_aux === "haben" ? "hat" : "ist"} ${w.partizip2}`;
 }
+
+// 카드의 품사 라벨과 단어 사이에 보여줄 발음. 비어 있으면 빈 문자열(줄을 그리지 않는다).
+export function pronunciationLabel(w: Pick<Word, "pronunciation">): string {
+  return w.pronunciation?.trim() ?? "";
+}

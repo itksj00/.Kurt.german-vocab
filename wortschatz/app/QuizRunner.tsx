@@ -14,7 +14,7 @@ import { markReviewDone, useReviewDone } from "./useReviewDone";
 import { countDue, dueSummary, pickReviewBatch } from "@/lib/reviewGate";
 import { filterByDate, groupByDate } from "@/lib/dateScope";
 import type { Difficulty, Pattern, Word } from "@/lib/types";
-import { isDue, nextSchedule } from "@/lib/srs";
+import { isMastered, reviewUpdate } from "@/lib/srs";
 import {
   buildQuestion,
   hasExamples,
@@ -28,7 +28,7 @@ import { withArticle } from "@/lib/wordDisplay";
 import { buildPatternQuestion } from "@/lib/patternQuiz";
 import { PATTERN_SELECT, patternText } from "@/lib/patterns";
 
-type Scope = "due" | "all" | "date" | "difficulty";
+type Scope = "due" | "all" | "date" | "difficulty" | "mastered";
 
 const UMLAUTS = ["ä", "ö", "ü", "ß"];
 
@@ -170,6 +170,7 @@ export default function QuizRunner({ lockedScope, onStageChange, mode = "word" }
     if (scope === "due") return pickReviewBatch(sortedPool);
     if (scope === "all") return sortedPool;
     if (scope === "date") return filterByDate(sortedPool, dateKey);
+    if (scope === "mastered") return sortedPool.filter((w) => isMastered(w.review_stage));
     return sortedPool.filter((w) => (w as Word).difficulty === difficulty);
   }, [sortedPool, scope, difficulty, dateKey]);
 
@@ -325,13 +326,9 @@ export default function QuizRunner({ lockedScope, onStageChange, mode = "word" }
             last_studied_at: nowIso,
             wrong_count: a.wrong ? a.word.wrong_count + 1 : a.word.wrong_count,
           };
-          if (a.wrong) {
-            // 틀림 = 잊어버림 → 처음(1일)으로 리셋
-            Object.assign(update, nextSchedule(a.word.review_stage, false, nowMs));
-          } else if (isDue(a.word.next_review_at, nowMs)) {
-            // 복습 시점에 맞힘 → 한 단계 상승 (연습으로 미리 푼 경우는 일정 유지)
-            Object.assign(update, nextSchedule(a.word.review_stage, true, nowMs, a.word.next_review_at));
-          }
+          // 복습 시기가 된 단어만 일정에 반영한다 (연습으로 미리 푼 경우는 맞혀도 틀려도 일정 유지)
+          const sched = reviewUpdate(a.word, a.wrong, nowMs);
+          if (sched) Object.assign(update, sched);
           return supabase.from(table).update(update).eq("id", a.word.id);
         })
       );
@@ -354,6 +351,7 @@ export default function QuizRunner({ lockedScope, onStageChange, mode = "word" }
       { key: "all", ko: `전체 ${noun}`, de: isPattern ? "Alle Muster" : "Alle Wörter" },
       { key: "date", ko: "날짜 선택", de: "Nach Datum" },
       { key: "difficulty", ko: "난이도별", de: "Nach Niveau" },
+      { key: "mastered", ko: "30일 단계", de: "30-Tage-Stufe" },
     ];
     // 패턴에는 난이도가 없다.
     const scopes = allScopes.filter((s) => !isPattern || s.key !== "difficulty");
